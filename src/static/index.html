@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор Бібліотеки (in-memory) | Патерни GoF та SOLID</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: rgba(17, 24, 39, 0.75);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.15);
+            --accent-purple: #a855f7;
+            --accent-pink: #ec4899;
+            --success: #10b981;
+            --success-bg: rgba(16, 185, 129, 0.1);
+            --warning: #f59e0b;
+            --warning-bg: rgba(245, 158, 11, 0.1);
+            --danger: #ef4444;
+            --danger-bg: rgba(239, 68, 68, 0.1);
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 10% 20%, rgba(99, 102, 241, 0.1) 0px, transparent 50%),
+                radial-gradient(at 90% 80%, rgba(168, 85, 247, 0.1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: var(--font-main);
+            line-height: 1.5;
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        /* Layout Structure */
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 24px;
+        }
+
+        /* Header */
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            margin-bottom: 8px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        .header-title-area h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+        }
+
+        .header-title-area p {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .system-time-badge {
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 30px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-family: var(--font-mono);
+            font-weight: 500;
+            color: #a5b4fc;
+        }
+
+        .system-time-badge .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--primary);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--primary);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(99, 102, 241, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+
+        /* Sidebar - Controls */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .panel:hover {
+            border-color: rgba(99, 102, 241, 0.25);
+            box-shadow: 0 8px 30px rgba(99, 102, 241, 0.05);
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #e5e7eb;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 8px;
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .form-select, .form-input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: var(--text-main);
+            padding: 10px 12px;
+            font-size: 13px;
+            font-family: var(--font-main);
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .form-select:focus, .form-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-glow);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent-purple) 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            text-shadow: 0 1px 1px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+            filter: brightness(1.1);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: none;
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+        }
+        .btn-danger:hover {
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.35);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+        }
+        .btn-success:hover {
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 11px;
+            border-radius: 6px;
+            width: auto;
+        }
+
+        /* User Selector & Status Card */
+        .actor-status-card {
+            background: rgba(99, 102, 241, 0.06);
+            border: 1px dashed rgba(99, 102, 241, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 12px;
+            margin-top: 12px;
+        }
+
+        .actor-status-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .actor-status-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+        .badge-green { background: var(--success-bg); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-yellow { background: var(--warning-bg); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-red { background: var(--danger-bg); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        /* Main Workspace */
+        .main-workspace {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .grid-two-cols {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        /* Tables & Lists */
+        .custom-table-container {
+            overflow-x: auto;
+            margin-top: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        th {
+            font-weight: 600;
+            color: var(--text-muted);
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        td {
+            padding: 14px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: #d1d5db;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .row-overdue {
+            background: rgba(239, 68, 68, 0.03);
+        }
+        .row-overdue td {
+            border-color: rgba(239, 68, 68, 0.1);
+        }
+
+        /* Pattern Log Console */
+        .console-panel {
+            background: #060913;
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .console-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .console-title {
+            font-size: 14px;
+            font-family: var(--font-mono);
+            color: #a5b4fc;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .console-title::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background-color: var(--success);
+            border-radius: 50%;
+            box-shadow: 0 0 6px var(--success);
+        }
+
+        .console-body {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 12px;
+            height: 180px;
+            overflow-y: auto;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            scroll-behavior: smooth;
+        }
+
+        .console-line {
+            display: flex;
+            gap: 8px;
+            line-height: 1.4;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.02);
+            border-left: 2px solid transparent;
+        }
+
+        .console-line.OBSERVER_NOTIFICATION {
+            border-left-color: var(--accent-purple);
+            color: #e9d5ff;
+            background: rgba(168, 85, 247, 0.05);
+        }
+        .console-line.RETURN_BOOK {
+            border-left-color: var(--success);
+            color: #a7f3d0;
+            background: rgba(16, 185, 129, 0.04);
+        }
+        .console-line.BORROW_BOOK {
+            border-left-color: var(--primary);
+            color: #e0e7ff;
+            background: rgba(99, 102, 241, 0.04);
+        }
+        .console-line.RESERVE_BOOK {
+            border-left-color: var(--warning);
+            color: #fef3c7;
+            background: rgba(245, 158, 11, 0.04);
+        }
+        .console-line.TIME_TRAVEL {
+            border-left-color: var(--accent-pink);
+            color: #fbcfe8;
+        }
+        .console-line.MANUAL_BLOCK, .console-line.MANUAL_UNBLOCK {
+            border-left-color: var(--danger);
+            color: #fca5a5;
+        }
+        .console-line.CHANGE_STRATEGY {
+            border-left-color: #3b82f6;
+            color: #bfdbfe;
+        }
+
+        .console-time {
+            color: var(--text-muted);
+            flex-shrink: 0;
+            user-select: none;
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background: rgba(20, 27, 45, 0.95);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px 20px;
+            color: var(--text-main);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(120%);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            backdrop-filter: blur(12px);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast-success { border-left: 4px solid var(--success); }
+        .toast-error { border-left: 4px solid var(--danger); }
+
+        /* Scrollbar styles */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Strategy Switcher custom layout */
+        .strategy-details {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            background: rgba(0,0,0,0.2);
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+
+        /* Block Controls Form inside Librarian tab */
+        .block-form-container {
+            display: none;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Tabs and Layout navigation */
+        .tab-btn-row {
+            display: flex;
+            gap: 4px;
+            background: rgba(0,0,0,0.2);
+            padding: 4px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            color: var(--text-muted);
+            padding: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .tab-btn.active {
+            background: rgba(255,255,255,0.08);
+            color: var(--text-main);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="app-container">
+        
+        <!-- Header -->
+        <header>
+            <div class="header-title-area">
+                <h1>Система Керування Бібліотекою</h1>
+                <p>Курсовий проєкт • Шари • GoF Патерни • SOLID • 100% In-Memory Симуляція</p>
+            </div>
+            <div class="system-time-badge" id="systemTimeBadge">
+                <div class="pulse-dot"></div>
+                <span>📅 Завантаження часу...</span>
+            </div>
+        </header>
+
+        <!-- Sidebar (Controls & Configuration) -->
+        <div class="sidebar">
+            
+            <!-- Panel: Time Control -->
+            <div class="panel">
+                <div class="panel-title">
+                    ⏱️ Керування Часом
+                </div>
+                <div class="form-group">
+                    <label>Швидка симуляція проходження днів:</label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <button class="btn btn-secondary btn-small" onclick="timeTravel(1)">+1 день</button>
+                        <button class="btn btn-secondary btn-small" onclick="timeTravel(7)">+7 днів</button>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 8px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <button class="btn btn-secondary btn-small" onclick="timeTravel(14)">+14 днів</button>
+                        <button class="btn btn-secondary btn-small" onclick="timeTravel(30)">+30 днів</button>
+                    </div>
+                </div>
+                <p style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 10px;">
+                    Зсуває годинник у репозиторіях для перевірки прострочення та штрафів.
+                </p>
+            </div>
+
+            <!-- Panel: Penalty Strategy Settings (Strategy GoF Pattern) -->
+            <div class="panel">
+                <div class="panel-title">
+                    ⚙️ Налаштування Штрафів (Strategy)
+                </div>
+                <div class="form-group">
+                    <label for="strategySelect">Активна стратегія штрафів:</label>
+                    <select class="form-select" id="strategySelect" onchange="toggleStrategyInputs()">
+                        <option value="linear">Linear (Лінійна)</option>
+                        <option value="tiered">Tiered (Ступенева)</option>
+                    </select>
+                </div>
+
+                <!-- Linear Settings -->
+                <div id="linearInputs">
+                    <div class="form-group">
+                        <label for="linearRate">Базова ставка (грн/день):</label>
+                        <input type="number" class="form-input" id="linearRate" value="10" min="1">
+                    </div>
+                </div>
+
+                <!-- Tiered Settings -->
+                <div id="tieredInputs" style="display: none;">
+                    <div class="form-group">
+                        <label for="tieredLow">Ставка до ліміту (грн/день):</label>
+                        <input type="number" class="form-input" id="tieredLow" value="5" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="tieredHigh">Ставка після ліміту (грн/день):</label>
+                        <input type="number" class="form-input" id="tieredHigh" value="15" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="tieredThreshold">Поріг підвищеної ставки (дні):</label>
+                        <input type="number" class="form-input" id="tieredThreshold" value="7" min="1">
+                    </div>
+                </div>
+
+                <button class="btn btn-secondary btn-small" style="width: 100%; margin-top: 8px;" onclick="applyStrategy()">
+                    Застосувати стратегію
+                </button>
+
+                <div class="strategy-details" id="strategyDetailsText">
+                    Завантаження...
+                </div>
+            </div>
+
+            <!-- Panel: Actor Setup -->
+            <div class="panel">
+                <div class="panel-title">
+                    👤 Роль у Симуляторі
+                </div>
+                <div class="form-group">
+                    <label for="actorSelect">Поточний користувач:</label>
+                    <select class="form-select" id="actorSelect" onchange="changeActor()">
+                        <!-- Seeding users dynamically -->
+                    </select>
+                </div>
+                
+                <div class="actor-status-card" id="actorStatusCard">
+                    <!-- Status loads dynamically -->
+                </div>
+            </div>
+
+            <!-- Panel: Admin Actions -->
+            <div class="panel">
+                <div class="panel-title">
+                    🛠️ Системні Дії
+                </div>
+                <button class="btn btn-danger btn-small" style="width: 100%; margin-bottom: 8px;" onclick="resetApp()">
+                    Скинути стан симуляції
+                </button>
+                <a href="/htmlcov/index.html" target="_blank" class="btn btn-secondary btn-small" style="width: 100%; display: inline-flex; border-color: rgba(16, 185, 129, 0.4); color: #34d399; text-decoration: none;">
+                    📊 Звіт покриття (Coverage)
+                </a>
+            </div>
+
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="main-workspace">
+            
+            <!-- Grid: Books catalog and Active Loans -->
+            <div class="grid-two-cols">
+                
+                <!-- Books Catalog -->
+                <div class="panel">
+                    <div class="panel-title">
+                        📚 Каталог Книг
+                    </div>
+                    <div class="custom-table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Книга</th>
+                                    <th>Категорія</th>
+                                    <th>Копії</th>
+                                    <th>Дія</th>
+                                </tr>
+                            </thead>
+                            <tbody id="booksTableBody">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Active Loans and Reservations -->
+                <div class="panel">
+                    <div class="tab-btn-row">
+                        <button class="tab-btn active" id="tabLoansBtn" onclick="switchRightPanelTab('loans')">Позики (Активні)</button>
+                        <button class="tab-btn" id="tabResBtn" onclick="switchRightPanelTab('res')">Черги Резерву (FIFO)</button>
+                    </div>
+
+                    <!-- Tab: Loans -->
+                    <div id="loansTabContent">
+                        <div class="custom-table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Користувач</th>
+                                        <th>Книга</th>
+                                        <th>Термін / Штраф</th>
+                                        <th>Дія</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="loansTableBody">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Reservations -->
+                    <div id="reservationsTabContent" style="display: none;">
+                        <div class="custom-table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Книга</th>
+                                        <th>Читач у черзі</th>
+                                        <th>№</th>
+                                        <th>Дія</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reservationsTableBody">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Librarian Panel (Manual Block/Unblock) -->
+            <div class="panel" id="librarianAdminPanel" style="display: none;">
+                <div class="panel-title">
+                    🔑 Панель Адміністрування (Бібліотекар)
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                    <div>
+                        <h3 style="font-size: 13px; font-weight: 600; margin-bottom: 12px; color: #a5b4fc;">Керування Блокуваннями Читачів</h3>
+                        <div class="form-group">
+                            <label for="blockReaderSelect">Оберіть читача:</label>
+                            <select class="form-select" id="blockReaderSelect"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="blockDays">Термін блокування (дні):</label>
+                            <input type="number" class="form-input" id="blockDays" value="3" min="1">
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn btn-danger btn-small" onclick="applyManualBlock()">Заблокувати</button>
+                            <button class="btn btn-success btn-small" onclick="applyManualUnblock()">Розблокувати</button>
+                        </div>
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-muted); background: rgba(0,0,0,0.15); padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+                        <p style="margin-bottom: 6px; font-weight: 500; color: var(--text-main);">🛡️ Контроль SOLID:</p>
+                        <p style="margin-bottom: 10px;">Дії виконує <code>UserAdministrationService</code> з перевіркою ролей бібліотекаря. Читачі не мають доступу до цих методів (забезпечено Interface Segregation).</p>
+                        <p style="margin-bottom: 6px; font-weight: 500; color: var(--text-main);">🛡️ Автоблокування (SLA-Policy):</p>
+                        <p>Якщо читач повертає книгу із запізненням, застосовується <code>AutoBlockingService</code>, який автоматично блокує читача на основі величини штрафу чи кількості прострочених днів.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Log Console -->
+            <div class="console-panel">
+                <div class="console-header">
+                    <div class="console-title">Логи Подій в Реальному Часі (Observer & Events)</div>
+                    <button class="btn btn-secondary btn-small" style="padding: 2px 8px; font-size: 9px; width: auto;" onclick="clearEventLogsLocal()">Очистити консоль</button>
+                </div>
+                <div class="console-body" id="consoleBody">
+                    <!-- Event logs -->
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        let currentStatus = null;
+        let selectedActorId = "reader-1";
+        let rightPanelTab = "loans";
+
+        // Initialization
+        window.addEventListener("DOMContentLoaded", () => {
+            refreshStatus();
+            // Poll every 3 seconds to keep UI synced
+            setInterval(refreshStatus, 3000);
+        });
+
+        function switchRightPanelTab(tab) {
+            rightPanelTab = tab;
+            document.getElementById("tabLoansBtn").classList.toggle("active", tab === 'loans');
+            document.getElementById("tabResBtn").classList.toggle("active", tab === 'res');
+            document.getElementById("loansTabContent").style.display = tab === 'loans' ? 'block' : 'none';
+            document.getElementById("reservationsTabContent").style.display = tab === 'res' ? 'block' : 'none';
+        }
+
+        function toggleStrategyInputs() {
+            const selected = document.getElementById("strategySelect").value;
+            document.getElementById("linearInputs").style.display = selected === "linear" ? "block" : "none";
+            document.getElementById("tieredInputs").style.display = selected === "tiered" ? "block" : "none";
+        }
+
+        async function refreshStatus() {
+            try {
+                const response = await fetch("/api/status");
+                const data = await response.json();
+                if (data.status === "success") {
+                    currentStatus = data;
+                    renderUI();
+                }
+            } catch (err) {
+                console.error("Помилка зв'язку з бекендом:", err);
+            }
+        }
+
+        function changeActor() {
+            selectedActorId = document.getElementById("actorSelect").value;
+            renderUI();
+        }
+
+        function renderUI() {
+            if (!currentStatus) return;
+
+            // Render Time
+            const t = new Date(currentStatus.current_time);
+            document.getElementById("systemTimeBadge").querySelector("span").textContent = t.toISOString().slice(0, 19).replace('T', ' ');
+
+            // Render Strategy Panel
+            const activeStr = currentStatus.active_strategy;
+            document.getElementById("strategySelect").value = activeStr.type;
+            toggleStrategyInputs();
+            if (activeStr.type === "linear") {
+                document.getElementById("linearRate").value = activeStr.linear_rate;
+                document.getElementById("strategyDetailsText").innerHTML = `<strong>Активна стратегія:</strong> Лінійний штраф<br>Ставка: ${activeStr.linear_rate} грн / день прострочення.<br><small>*Для книг RARE множник x2</small>`;
+            } else {
+                document.getElementById("tieredLow").value = activeStr.tiered_low_rate;
+                document.getElementById("tieredHigh").value = activeStr.tiered_high_rate;
+                document.getElementById("tieredThreshold").value = activeStr.tiered_threshold;
+                document.getElementById("strategyDetailsText").innerHTML = `<strong>Активна стратегія:</strong> Ступеневий штраф<br>До ${activeStr.tiered_threshold} днів: ${activeStr.tiered_low_rate} грн/д.<br>Понад: ${activeStr.tiered_high_rate} грн/д.<br><small>*Для книг RARE множник x2</small>`;
+            }
+
+            // Populate Actor Selects
+            const actorSelect = document.getElementById("actorSelect");
+            const blockReaderSelect = document.getElementById("blockReaderSelect");
+            
+            const prevActorValue = actorSelect.value || selectedActorId;
+            const prevBlockReaderValue = blockReaderSelect.value;
+            
+            actorSelect.innerHTML = "";
+            blockReaderSelect.innerHTML = "";
+            
+            currentStatus.users.forEach(u => {
+                const opt = document.createElement("option");
+                opt.value = u.id;
+                opt.textContent = `${u.name} [${u.role === 'READER' ? 'Читач' : 'Бібліотекар'}]`;
+                actorSelect.appendChild(opt);
+
+                if (u.role === "READER") {
+                    const optBlock = document.createElement("option");
+                    optBlock.value = u.id;
+                    optBlock.textContent = u.name;
+                    blockReaderSelect.appendChild(optBlock);
+                }
+            });
+
+            if (Array.from(actorSelect.options).some(o => o.value === prevActorValue)) {
+                actorSelect.value = prevActorValue;
+                selectedActorId = prevActorValue;
+            } else if (actorSelect.options.length > 0) {
+                actorSelect.value = actorSelect.options[0].value;
+                selectedActorId = actorSelect.options[0].value;
+            }
+
+            if (prevBlockReaderValue && Array.from(blockReaderSelect.options).some(o => o.value === prevBlockReaderValue)) {
+                blockReaderSelect.value = prevBlockReaderValue;
+            }
+
+            // Render Current Actor Status Card
+            const currentActor = currentStatus.users.find(u => u.id === selectedActorId);
+            const card = document.getElementById("actorStatusCard");
+            
+            // Show Librarian Panel only if role is LIBRARIAN
+            const isLib = currentActor && currentActor.role === "LIBRARIAN";
+            document.getElementById("librarianAdminPanel").style.display = isLib ? "block" : "none";
+
+            if (currentActor) {
+                let statusHtml = `
+                    <div class="actor-status-row">
+                        <span><strong>Ім'я:</strong> ${currentActor.name}</span>
+                        <span class="badge ${currentActor.role === 'LIBRARIAN' ? 'badge-purple' : 'badge-green'}">${currentActor.role}</span>
+                    </div>
+                `;
+                
+                if (currentActor.role === "READER") {
+                    const activeLoansCount = currentStatus.loans.filter(l => l.user_id === selectedActorId && l.state === "ACTIVE").length;
+                    const blockText = currentActor.is_currently_blocked 
+                        ? `<span class="badge badge-red">Заблокований до ${new Date(currentActor.blocked_until).toLocaleDateString()}</span>` 
+                        : `<span class="badge badge-green">Активний</span>`;
+                    
+                    statusHtml += `
+                        <div class="actor-status-row" style="margin-top: 8px;">
+                            <span><strong>Активні позики:</strong> ${activeLoansCount} / ${currentActor.max_concurrent_loans}</span>
+                            <span>${blockText}</span>
+                        </div>
+                    `;
+                } else {
+                    statusHtml += `
+                        <div class="actor-status-row" style="margin-top: 8px;">
+                            <span>Адміністративний статус</span>
+                            <span class="badge badge-purple">Повний доступ</span>
+                        </div>
+                    `;
+                }
+                card.innerHTML = statusHtml;
+            }
+
+            // Render Books Catalog
+            const booksBody = document.getElementById("booksTableBody");
+            booksBody.innerHTML = "";
+            currentStatus.books.forEach(b => {
+                const tr = document.createElement("tr");
+                
+                // Book Info
+                let categoryBadge = "";
+                if (b.category === "STANDARD") categoryBadge = `<span class="badge badge-green">Standard</span>`;
+                else if (b.category === "RARE") categoryBadge = `<span class="badge-purple badge">Rare</span>`;
+                else if (b.category === "REFERENCE") categoryBadge = `<span class="badge badge-yellow">Reference</span>`;
+                
+                const titleCol = `
+                    <td>
+                        <strong style="color: #fff;">${b.title}</strong><br>
+                        <small style="color: var(--text-muted);">ID: ${b.id}</small>
+                    </td>
+                `;
+                
+                const catCol = `<td>${categoryBadge}</td>`;
+                const copiesCol = `<td><span style="font-family: var(--font-mono); font-weight: 600;">${b.available_copies}</span> / ${b.total_copies}</td>`;
+                
+                // Actions Column
+                let actionBtn = "";
+                if (currentActor && currentActor.role === "READER") {
+                    if (currentActor.is_currently_blocked) {
+                        actionBtn = `<button class="btn btn-secondary btn-small" style="opacity: 0.5;" disabled>🚫 Блоковано</button>`;
+                    } else if (b.category === "REFERENCE") {
+                        actionBtn = `<button class="btn btn-secondary btn-small" style="opacity: 0.5; color: var(--danger);" disabled title="Лише читання в залі">Читальний зал</button>`;
+                    } else if (b.available_copies > 0) {
+                        actionBtn = `<button class="btn btn-success btn-small" onclick="borrowBook('${b.id}')">📖 Взяти</button>`;
+                    } else {
+                        // Check if already reserved
+                        const isReservedByMe = currentStatus.reservations.some(r => r.book_id === b.id && r.user_id === selectedActorId);
+                        if (isReservedByMe) {
+                            actionBtn = `<button class="btn btn-secondary btn-small" style="opacity: 0.8;" disabled>⏳ В черзі</button>`;
+                        } else {
+                            actionBtn = `<button class="btn btn-small btn-secondary" onclick="reserveBook('${b.id}')" style="color: #a5b4fc; border-color: rgba(99,102,241,0.4);">⏳ Черга</button>`;
+                        }
+                    }
+                } else {
+                    actionBtn = `<small style="color: var(--text-muted);">Лише для Читачів</small>`;
+                }
+                
+                tr.innerHTML = titleCol + catCol + copiesCol + `<td>${actionBtn}</td>`;
+                booksBody.appendChild(tr);
+            });
+
+            // Render Loans
+            const loansBody = document.getElementById("loansTableBody");
+            loansBody.innerHTML = "";
+            currentStatus.loans.forEach(l => {
+                const tr = document.createElement("tr");
+                
+                const isOverdue = l.state === "ACTIVE" && l.overdue_days > 0;
+                if (isOverdue) {
+                    tr.classList.add("row-overdue");
+                }
+
+                // Days calculation
+                let statusLabel = "";
+                if (l.state === "RETURNED") {
+                    statusLabel = `<span class="badge badge-purple" style="opacity: 0.8;">Повернено</span>`;
+                } else if (isOverdue) {
+                    statusLabel = `<span class="badge badge-red" style="font-weight: 700;">ПРОСТРОЧЕНО +${l.overdue_days} дн.</span>`;
+                } else {
+                    const diffDays = Math.ceil((new Date(l.due_at) - new Date(currentStatus.current_time)) / (1000 * 60 * 60 * 24));
+                    statusLabel = `<span class="badge badge-green">Активна (ще ${diffDays} дн.)</span>`;
+                }
+
+                const userCol = `<td><strong>${l.user_name}</strong><br><small style="color: var(--text-muted);">${l.user_id}</small></td>`;
+                const bookCol = `<td><strong>${l.book_title}</strong><br><small style="color: var(--text-muted);">Позика: ${l.id}</small></td>`;
+                
+                // Cost
+                let penaltyText = "";
+                if (l.state === "RETURNED") {
+                    penaltyText = l.live_penalty > 0 ? `<span style="color: var(--danger); font-weight: 600;">${l.live_penalty} грн (сплачено)</span>` : `<span style="color: var(--success);">0 грн</span>`;
+                } else {
+                    penaltyText = l.live_penalty > 0 ? `<span style="color: var(--danger); font-weight: 700; text-shadow: 0 0 5px rgba(239,68,68,0.2);">${l.live_penalty} грн (набігає)</span>` : `<span style="color: var(--text-muted);">0 грн</span>`;
+                }
+
+                const dueCol = `
+                    <td>
+                        <div style="margin-bottom: 4px;">${statusLabel}</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Дедлайн: ${new Date(l.due_at).toLocaleDateString()}</div>
+                        <div style="font-size: 11px;">Штраф: ${penaltyText}</div>
+                    </td>
+                `;
+
+                // Actions Col
+                let actionBtn = "";
+                if (l.state === "ACTIVE") {
+                    if (currentActor && currentActor.role === "LIBRARIAN") {
+                        actionBtn = `<button class="btn btn-secondary btn-small" onclick="returnBook('${l.id}')">↩️ Прийняти повернення</button>`;
+                    } else if (currentActor && currentActor.id === l.user_id) {
+                        actionBtn = `<button class="btn btn-secondary btn-small" onclick="returnBook('${l.id}')">↩️ Повернути</button>`;
+                    } else {
+                        actionBtn = `<small style="color: var(--text-muted);">Не належить вам</small>`;
+                    }
+                } else {
+                    actionBtn = `<span style="color: var(--text-muted);">Архів</span>`;
+                }
+
+                tr.innerHTML = userCol + bookCol + dueCol + `<td>${actionBtn}</td>`;
+                loansBody.appendChild(tr);
+            });
+
+            // Render Reservations
+            const resBody = document.getElementById("reservationsTableBody");
+            resBody.innerHTML = "";
+            currentStatus.reservations.forEach(r => {
+                const tr = document.createElement("tr");
+
+                const bookCol = `<td><strong>${r.book_title}</strong><br><small style="color: var(--text-muted);">ID: ${r.book_id}</small></td>`;
+                const userCol = `<td><strong>${r.user_name}</strong><br><small style="color: var(--text-muted);">${r.user_id}</small></td>`;
+                const seqCol = `<td><span class="badge badge-purple" style="font-family: var(--font-mono);">${r.sequence}</span></td>`;
+                
+                let actionBtn = "";
+                if (currentActor && (currentActor.id === r.user_id || currentActor.role === "LIBRARIAN")) {
+                    actionBtn = `<button class="btn btn-danger btn-small" onclick="cancelReservation('${r.user_id}', '${r.id}')">❌ Скасувати</button>`;
+                } else {
+                    actionBtn = `<span style="color: var(--text-muted); font-size: 11px;">Захищено</span>`;
+                }
+
+                tr.innerHTML = bookCol + userCol + seqCol + `<td>${actionBtn}</td>`;
+                resBody.appendChild(tr);
+            });
+
+            // Render Logs Console
+            const consoleBody = document.getElementById("consoleBody");
+            const wasScrolledToBottom = consoleBody.scrollHeight - consoleBody.clientHeight <= consoleBody.scrollTop + 20;
+            
+            consoleBody.innerHTML = "";
+            if (currentStatus.event_logs.length === 0) {
+                consoleBody.innerHTML = `<div style="color: var(--text-muted); text-align: center; margin-top: 50px;">Консоль пуста. Зробіть першу дію!</div>`;
+            } else {
+                currentStatus.event_logs.forEach(l => {
+                    const line = document.createElement("div");
+                    line.className = `console-line ${l.event_type || ''}`;
+                    
+                    const timeSpan = document.createElement("span");
+                    timeSpan.className = "console-time";
+                    timeSpan.textContent = `[${l.timestamp ? new Date(l.timestamp).toLocaleTimeString() : 'SYSTEM'}]`;
+                    
+                    const msgSpan = document.createElement("span");
+                    msgSpan.textContent = l.message;
+                    
+                    line.appendChild(timeSpan);
+                    line.appendChild(msgSpan);
+                    consoleBody.appendChild(line);
+                });
+            }
+
+            if (wasScrolledToBottom || consoleBody.innerHTML !== "") {
+                consoleBody.scrollTop = consoleBody.scrollHeight;
+            }
+        }
+
+        // Actions helper functions
+        async function sendAction(url, body) {
+            try {
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body)
+                });
+                const resData = await response.json();
+                if (resData.status === "success") {
+                    showToast(resData.message || "Дію успішно виконано!", "success");
+                    refreshStatus();
+                } else {
+                    showToast(resData.message || "Помилка виконання дії", "error");
+                }
+            } catch (err) {
+                showToast("Помилка зв'язку із сервером", "error");
+            }
+        }
+
+        function showToast(message, type = "success") {
+            const container = document.getElementById("toastContainer");
+            const toast = document.createElement("div");
+            toast.className = `toast toast-${type}`;
+            toast.textContent = (type === "success" ? "✅ " : "❌ ") + message;
+            container.appendChild(toast);
+            
+            // force reflow
+            toast.offsetHeight;
+            toast.classList.add("show");
+
+            setTimeout(() => {
+                toast.classList.remove("show");
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function borrowBook(bookId) {
+            sendAction("/api/borrow", { user_id: selectedActorId, book_id: bookId });
+        }
+
+        function reserveBook(bookId) {
+            sendAction("/api/reserve", { user_id: selectedActorId, book_id: bookId });
+        }
+
+        function cancelReservation(readerId, reservationId) {
+            sendAction("/api/cancel-reservation", { user_id: readerId, reservation_id: reservationId });
+        }
+
+        function returnBook(loanId) {
+            sendAction("/api/return", { loan_id: loanId });
+        }
+
+        function timeTravel(days) {
+            sendAction("/api/time-travel", { days: days });
+        }
+
+        function resetApp() {
+            if (confirm("Скинути стан бібліотеки до початкового? Всі позики, черги та блокування зникнуть.")) {
+                sendAction("/api/reset", {});
+            }
+        }
+
+        function applyStrategy() {
+            const strategy = document.getElementById("strategySelect").value;
+            let payload = { strategy: strategy };
+            if (strategy === "linear") {
+                payload.rate = document.getElementById("linearRate").value;
+            } else {
+                payload.low_rate = document.getElementById("tieredLow").value;
+                payload.high_rate = document.getElementById("tieredHigh").value;
+                payload.threshold = document.getElementById("tieredThreshold").value;
+            }
+            sendAction("/api/change-strategy", payload);
+        }
+
+        function applyManualBlock() {
+            const readerId = document.getElementById("blockReaderSelect").value;
+            const days = parseInt(document.getElementById("blockDays").value);
+            
+            // Calculate blocker until based on current simulation time
+            if (!currentStatus) return;
+            const simTime = new Date(currentStatus.current_time);
+            simTime.setDate(simTime.getDate() + days);
+            const untilStr = simTime.toISOString();
+
+            sendAction("/api/block", {
+                librarian_id: selectedActorId,
+                reader_id: readerId,
+                until: untilStr
+            });
+        }
+
+        function applyManualUnblock() {
+            const readerId = document.getElementById("blockReaderSelect").value;
+            sendAction("/api/unblock", {
+                librarian_id: selectedActorId,
+                reader_id: readerId
+            });
+        }
+
+        function clearEventLogsLocal() {
+            document.getElementById("consoleBody").innerHTML = `<div style="color: var(--text-muted); text-align: center; margin-top: 50px;">Консоль очищено</div>`;
+        }
+    </script>
+</body>
+</html>
